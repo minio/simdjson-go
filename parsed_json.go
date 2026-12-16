@@ -633,7 +633,8 @@ func (i *Iter) Int() (int64, error) {
 			return 0, errors.New("corrupt input: expected float, but no more values on tape")
 		}
 		v := math.Float64frombits(i.tape.Tape[i.off])
-		if v > math.MaxInt64 {
+		// math.MaxInt64 rounds up to 2^63 as a float64, which int64 cannot hold.
+		if v >= math.MaxInt64 {
 			return 0, errors.New("float value overflows int64")
 		}
 		if v < math.MinInt64 {
@@ -683,7 +684,8 @@ func (i *Iter) Uint() (uint64, error) {
 			return 0, errors.New("corrupt input: expected float, but no more values on tape")
 		}
 		v := math.Float64frombits(i.tape.Tape[i.off])
-		if v > math.MaxUint64 {
+		// math.MaxUint64 rounds up to 2^64 as a float64, which uint64 cannot hold.
+		if v >= math.MaxUint64 {
 			return 0, errors.New("float value overflows uint64")
 		}
 		if v < 0 {
