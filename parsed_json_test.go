@@ -1313,3 +1313,70 @@ func ExampleParsedJson_ForEach() {
 	// Got iterator for type: object
 	// Found element: URL Type: string Value: http://example.com/example.gif
 }
+
+func TestFloatToIntegerOverflow(t *testing.T) {
+	if !SupportedCPU() {
+		t.SkipNow()
+	}
+	tests := []struct {
+		value           string
+		intOK, uint64OK bool
+	}{
+		{value: `9223372036854774784.0`, intOK: true, uint64OK: true},  // largest float64 below 2^63
+		{value: `9223372036854775808.0`, intOK: false, uint64OK: true}, // 2^63
+		{value: `1e19`, intOK: false, uint64OK: true},
+		{value: `18446744073709549568.0`, intOK: false, uint64OK: true}, // largest float64 below 2^64
+		{value: `18446744073709551616`, intOK: false, uint64OK: false},  // 2^64, parsed as a float
+		{value: `-9223372036854775808.0`, intOK: true, uint64OK: false}, // -2^63
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			pj, err := Parse([]byte(`{"v":`+test.value+`,"a":[`+test.value+`]}`), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			iter := pj.Iter()
+			elem, err := iter.FindElement(nil, "v")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if elem.Type != TypeFloat {
+				t.Fatalf("want float, got %v", elem.Type)
+			}
+			want, _ := elem.Iter.Float()
+
+			if v, err := elem.Iter.Int(); (err == nil) != test.intOK {
+				t.Errorf("Int() = %d, %v", v, err)
+			} else if err == nil && float64(v) != want {
+				t.Errorf("Int() = %d, want %v", v, want)
+			}
+			if v, err := elem.Iter.Uint(); (err == nil) != test.uint64OK {
+				t.Errorf("Uint() = %d, %v", v, err)
+			} else if err == nil && float64(v) != want {
+				t.Errorf("Uint() = %d, want %v", v, want)
+			}
+
+			iter = pj.Iter()
+			elem, err = iter.FindElement(nil, "a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			arr, err := elem.Iter.Array(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v, err := arr.AsInteger(); (err == nil) != test.intOK {
+				t.Errorf("AsInteger() = %v, %v", v, err)
+			}
+			// AsInteger moved arr to the end, so get the array again.
+			if arr, err = elem.Iter.Array(nil); err != nil {
+				t.Fatal(err)
+			}
+			if v, err := arr.AsUint64(); (err == nil) != test.uint64OK {
+				t.Errorf("AsUint64() = %v, %v", v, err)
+			} else if err == nil && float64(v[0]) != want {
+				t.Errorf("AsUint64() = %v, want %v", v, want)
+			}
+		})
+	}
+}
