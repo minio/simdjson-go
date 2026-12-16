@@ -115,6 +115,10 @@ func TestNumberIsValid(t *testing.T) {
 		"1.",
 		"01",
 		"1.e1",
+		"-01.2",
+		"-00.5",
+		"-01e2",
+		"-012345678901234567890",
 	}
 
 	for _, test := range invalidTests {
